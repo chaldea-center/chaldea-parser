@@ -6,10 +6,12 @@ Summon: wiki_data/summons.json + MC data
 """
 
 import binascii
+import copy
 import re
 from collections import defaultdict
 from datetime import datetime
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 import requests
 import wikitextparser
@@ -948,6 +950,7 @@ class WikiParser:
     def mc_campaigns(self):
         titles = [x["fulltext"] for x in MOONCELL.ask_query("[[EventType::Campaign]]")]
         campaigns: list[CampaignEvent] = []
+        invalid_notices: list[str] = []
         for title in titles:
             text = MOONCELL.get_page_text(title)
             params = parse_template(text, r"^{{活动信息")
@@ -968,6 +971,8 @@ class WikiParser:
             notice_link = params.get2s("公告链接jp", "官网链接jp")
             notice_key = _gen_jp_notice_key(notice_link)
             if not notice_key:
+                if notice_link:
+                    invalid_notices.append(f"{discord.mc_link(title)}: `{notice_link}`")
                 logger.warning(f"[{title}] No jp notice link: {notice_link}")
                 continue
             campaign_id = abs(start_time - 1420070400) // 3600
@@ -985,6 +990,10 @@ class WikiParser:
             event_add = self.wiki_data.get_event(event_id=campaign_id, name=name_jp)
             event_add.mcLink = MOONCELL.norm_key(title)
         self.wiki_data.campaigns = {x.id: x for x in campaigns}
+        if invalid_notices:
+            discord.mc(
+                "Invalid Campaign JP notice link", "\n".join(sorted(invalid_notices))
+            )
 
     def mc_events(self):
         def _parse_one(event: EventW):
@@ -1168,32 +1177,31 @@ class WikiParser:
                 )
             return instance
 
-        added_summons: dict[str, str] = {}
+        parsed: list[tuple[str, str, LimitedSummon]] = []
+        invalid_notices: list[str] = []
         unknown_cards: set[str] = set()
 
         def _parse_one(title: str):
             logger.info(f'[summon] parsing "{title}"...')
             wikitext = mwparse(MOONCELL.get_page_text(title))
             params = parse_template(wikitext, r"^{{卡池信息")
-            key = _gen_jp_notice_key(params.get("公告链接jp"))
+            notice_link = params.get("公告链接jp")
+            key = _gen_jp_notice_key(notice_link)
             if not key:
+                if notice_link:
+                    invalid_notices.append(f"{discord.mc_link(title)}: `{notice_link}`")
                 logger.info(
                     f"[summon] [{title}] invalid, {len(str(wikitext))} chars, params={params}"
                 )
                 return
-            if key in added_summons:
-                discord.mc(
-                    "Duplicated Summon Key",
-                    f"{key}: " + discord.mc_links([title, added_summons[key]]),
-                )
-                raise KeyError(
-                    f"Duplicated Summon Key: '{key}': {title}, {added_summons[key]}"
-                )
-            added_summons[key] = title
 
             name_jp = params.get2("名称jp")
             name_cn = params.get2s("名称cn", "名称ha") or title
-            summon = self.wiki_data.summons.setdefault(key, LimitedSummon(id=key))
+            # parse into a copy of the previous run's object so that fields not
+            # touched here (fandomLink, officialBanner, noticeLink.TW/NA/KR)
+            # are kept, and duplicated keys don't fight over a shared object.
+            prev = self.wiki_data.summons.get(key)
+            summon = copy.deepcopy(prev) if prev else LimitedSummon(id=key)
             summon.mcLink = title
             summon.name = name_jp
             if name_cn and name_jp:
@@ -1271,14 +1279,62 @@ class WikiParser:
                         t_summon_data_table(table_str, sub_summon)
                         summon.subSummons.append(sub_summon)
 
+            parsed.append((key, title, summon))
+
         worker = Worker("mc_summon")
-        titles = [
-            answer["fulltext"] for answer in MOONCELL.ask_query("[[分类:限时召唤]]")
-        ]
+        created_at: dict[str, int] = {}
+        titles: list[str] = []
+        for answer in MOONCELL.ask_query("[[分类:限时召唤]]|?创建日期#ISO"):
+            title = answer["fulltext"]
+            titles.append(title)
+            created = (answer.get("printouts") or {}).get("创建日期") or []
+            if created and created[0].get("timestamp"):
+                created_at[title] = int(created[0]["timestamp"])
         logger.info(f"fetched {len(titles)} summons")
         for title in sorted(titles):
             worker.add(_parse_one, title)
         worker.wait()
+
+        def _created_label(title: str) -> str:
+            ts = created_at.get(title)
+            if not ts:
+                return "n/a"
+            # wiki 自身按 CST 显示创建日期，避免因机器时区(CI 多为 UTC)差一天
+            return datetime.fromtimestamp(
+                ts, tz=ZoneInfo(KnownTimeZone.cst.value)
+            ).strftime("%Y-%m-%d")
+
+        # Duplicated keys come from new summon pages copied from an old
+        # template with the jp notice link left untouched. Trust the earliest
+        # created page and drop the rest, instead of aborting the whole parse.
+        kept_titles: dict[str, str] = {}
+        duplicates: list[tuple[str, str, str]] = []
+        for key, title, summon in sorted(
+            parsed, key=lambda x: (created_at.get(x[1], 1 << 62), x[1])
+        ):
+            kept_title = kept_titles.get(key)
+            if kept_title is None:
+                self.wiki_data.summons[key] = summon
+                kept_titles[key] = title
+                continue
+            duplicates.append((key, kept_title, title))
+            logger.warning(
+                f"[summon] duplicated key dropped: '{key}': {title}, kept {kept_title}"
+            )
+        if duplicates:
+            discord.mc(
+                "Duplicated Summon Key (dropped: later page)",
+                "\n".join(
+                    f"`{key}`: kept {discord.mc_link(kept)} "
+                    f"({_created_label(kept)}), dropped {discord.mc_link(title)} "
+                    f"({_created_label(title)})"
+                    for key, kept, title in duplicates
+                ),
+            )
+        if invalid_notices:
+            discord.mc(
+                "Invalid Summon JP notice link", "\n".join(sorted(invalid_notices))
+            )
         name_jp_counts: dict[str, set[str]] = defaultdict(set)
         for summon in self.wiki_data.summons.values():
             if not summon.mcLink or not summon.name:
@@ -1490,11 +1546,14 @@ def _mc_smw_card_list(category: str, prop: str) -> dict[int, str]:
 def _gen_jp_notice_key(jp_url: str | None) -> str | None:
     if not jp_url:
         return None
-    assert "fate-go.jp" in jp_url.lower(), jp_url
-    try:
-        return urlparse(jp_url).path.strip("/").replace("/", "_")
-    except:  # noqa: E722
+    if "fate-go.jp" not in jp_url.lower():
+        logger.warning(f"Invalid jp notice link: {jp_url}")
         return None
+    try:
+        key = urlparse(jp_url).path.strip("/").replace("/", "_")
+    except Exception:  # noqa: BLE001
+        return None
+    return key or None
 
 
 def parse_int(x) -> int | None:
