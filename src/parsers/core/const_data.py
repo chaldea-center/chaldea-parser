@@ -70,7 +70,7 @@ def get_const_data(data: MasterData):
     shopDailyTargets = {
         shop.id: shop.targetIds[0]
         for shop in mst_shops
-        if shop.shopType == ShopType.EX_ROOM_SHOP_DAILY
+        if shop.shopType == ShopType.ANGELIC_BAZAAR_DAILY
     }
     shopDailyTargets = sort_dict(shopDailyTargets)
     battle_points = sort_dict({bp.id: bp for bp in data.nice_battle_point})
