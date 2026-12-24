@@ -132,6 +132,16 @@ SVT_LIMIT_HIDES: dict[int, list[SvtLimitHide]] = {
             activeSkills={3: [2281650]},
         ),
     ],
+    306200: [
+        SvtLimitHide(
+            limits=[0, 1, 2],
+            tds=[306202, 306204],
+        ),
+        SvtLimitHide(
+            limits=[3, 4],
+            tds=[306201, 306202],  # Prefer the story-revealed version, 306204.
+        ),
+    ],
     106000: [
         SvtLimitHide(
             limits=[-1],
