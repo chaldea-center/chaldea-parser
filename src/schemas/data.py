@@ -275,13 +275,18 @@ _GRAND_DUEL_QUEST_REMAP: dict[int, int] = (
 
 SAME_QUEST_REMAP: dict[int, int] = _GRAND_DUEL_QUEST_REMAP | {}
 
-# Update api worker too
+# Quests that require Simulate Simple AI for Laplace uploads.
 LAPLACE_UPLOAD_ALLOW_AI_QUESTS: list[int] = [
     *range(94065101, 94065129 + 1),  # Tunguska
     *range(94090301, 94090330 + 1),  # Gudaguda2023
     *_GRAND_DUEL_QUEST_REMAP.keys(),
     *_GRAND_DUEL_QUEST_REMAP.values(),
     *range(94148302, 94148306 + 1),  # Noah's ark raid
+    *range(4000801, 4000848 + 1),  # Final Chapter Fantasy Tree recollections
+    *range(94163702, 94163708 + 1),  # Grand Substitute raid
+    *range(94164200, 94164214 + 1),  # GUNMA Slobs with card resistance
+    *range(94164215, 94164219 + 1),  # GUNMA Clone Nagayoshi with Guts
+    *range(94164230, 94164234 + 1),  # GUNMA Gold Mega Slob with NP evasion
 ]
 
 EXCLUDE_REWARD_QUESTS = [
