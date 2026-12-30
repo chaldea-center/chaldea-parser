@@ -89,7 +89,7 @@ SVT_LIMIT_HIDES: dict[int, list[SvtLimitHide]] = {
             },
         ),
         SvtLimitHide(
-            limits=[17, 800190, 19, 800200],
+            limits=[17, 800190, 19, 800200, 20, 800210],
             tds=[
                 800100,
                 800101,
@@ -150,7 +150,7 @@ SVT_LIMIT_HIDES: dict[int, list[SvtLimitHide]] = {
     ],
     4000100: [
         SvtLimitHide(
-            limits=[0, 1, 2],
+            limits=[0, 1, 2, 11, 4000130],
             activeSkills={1: [2512650], 2: [2513450], 3: [2514650]},
         ),
         SvtLimitHide(
@@ -161,6 +161,9 @@ SVT_LIMIT_HIDES: dict[int, list[SvtLimitHide]] = {
 }
 
 SVT_ALLOWED_EXTRA_PASSIVES = [
+    SvtAllowedExtraPassive(
+        eventId=80313, groupId=1, skillId=940194, fromPassive=True, svtIds=[0]
+    ),
     SvtAllowedExtraPassive(
         eventId=80414, groupId=1, skillId=940274, fromPassive=True, svtIds=[0]
     ),
@@ -173,12 +176,21 @@ SVT_ALLOWED_EXTRA_PASSIVES = [
     SvtAllowedExtraPassive(
         eventId=80514, groupId=1, skillId=940384, fromPassive=False, svtIds=[0]
     ),
+    SvtAllowedExtraPassive(
+        eventId=80603, groupId=1, skillId=940429, fromPassive=False, svtIds=[0]
+    ),
+    SvtAllowedExtraPassive(
+        eventId=80603, groupId=1, skillId=940430, fromPassive=False, svtIds=[0]
+    ),
+    SvtAllowedExtraPassive(
+        eventId=80603, groupId=1, skillId=940431, fromPassive=False, svtIds=[0]
+    ),
 ]
 
 
-# svt_no, questIds
+# Story upgrades with gameplay effects that are missing from relateQuestIds.
 STORY_UPGRADE_QUESTS = {
-    1: [1000624, 3000124, 3000607, 3001301, 1000631],
+    1: [1000624, 3000124, 3000607, 3001301, 1000631, 4000529],
     38: [3000915],  # Cú Chulainn
 }
 
@@ -292,6 +304,8 @@ LAPLACE_UPLOAD_ALLOW_AI_QUESTS: list[int] = [
 EXCLUDE_REWARD_QUESTS = [
     1000825,  # 终局特异点 section 12
     3000540,  # Atlantis section 18
+    4000729,  # Duplicate rewards of 4000709
+    4000799,  # Duplicate rewards of 4000709
     94040905,  # Battle In NewYork 2019
     94067707,  # Battle In NewYork 2022 > 2019 rerun story
     94077706,  # カルデア妖精騎士杯
@@ -313,6 +327,7 @@ EXCLUDE_REWARD_QUESTS = [
     94086969,
     94086970,  # 【聖杯戦線 ～白天の城、黒夜の城～】night main story
     94143891,  #  復刻:昭和キ神計画 留めおかまし大和魂
+    94163710,  # Limited-time version of 94163709
     *SAME_QUEST_REMAP.values(),
     *range(94148911, 94148911 + 8),  # Grand Extra I 火&地 share
     *range(94149011, 94149011 + 8),  # Grand Extra II 星&水 share
@@ -344,6 +359,7 @@ GUARANTEED_RARE_COPY_ENEMY_WARS = [
     9091,  # サーヴァント・サマーキャンプ！ ～カルデア・スリラーナイト～
     9113,  # 復刻:サーヴァント・サマーキャンプ！
     9166,  # 魔法使いの夜
+    9193,  # カルデア・Ｕ－サマーアイランド
 ]
 
 EXTRA_WAR_EVENT_MAPPING: dict[int, int] = {

@@ -38,7 +38,7 @@ from ..schemas.common import (
     MstQuestGroup,
     MstViewEnemy,
 )
-from ..schemas.data import ADD_CES, MIN_APP
+from ..schemas.data import ADD_CES, MIN_APP, SVT_ALLOWED_EXTRA_PASSIVES
 from ..schemas.drop_data import DomusAureaData
 from ..schemas.gamedata import (
     BasicServant,
@@ -432,7 +432,11 @@ class MainParser:
                 NiceBuffType.lastSelfturnprogressFunction,
             } or buff.type.name.endswith("Function"):
                 worker.add_default(buff, get_all_func_val(func, "Value"))
-        skillIds = set()
+        skillIds = {
+            passive.skillId
+            for passive in SVT_ALLOWED_EXTRA_PASSIVES
+            if passive.eventId in master_data.event_dict
+        }
         for svt in master_data.nice_servant_lore:
             for skills in (svt.script.SkillRankUp or {}).values():
                 skillIds.update(skills)
