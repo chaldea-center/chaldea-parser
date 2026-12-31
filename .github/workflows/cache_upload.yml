@@ -25,16 +25,24 @@ jobs:
             api-cache-${{ runner.os }}-
             api-cache-
 
-      - uses: yizhoumo/setup-ossutil@v2
-        with:
-          ossutil-version: "1.7.18"
-          endpoint: ${{ secrets.OSS_ENDPOINT }}
-          access-key-id: ${{ secrets.OSS_ACCESS_KEY_ID }}
-          access-key-secret: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+      - name: Install ossutil
+        run: |
+          set -euo pipefail
+          version=2.4.1
+          curl -fsSL -o ossutil.zip \
+            "https://gosspublic.alicdn.com/ossutil/v2/${version}/ossutil-${version}-linux-amd64.zip"
+          unzip -q ossutil.zip
+          chmod +x "ossutil-${version}-linux-amd64/ossutil"
+          echo "${PWD}/ossutil-${version}-linux-amd64" >> "$GITHUB_PATH"
 
       - name: Compress cache
         run: tar --exclude ".*"  -cvzf $GITHUB_WORKSPACE/chaldea_parser_cache.tar.gz wiki http_cache
         working-directory: ${{ env.cache_dir }}
 
       - name: Upload to OSS
+        env:
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT }}
+          OSS_REGION: ${{ secrets.OSS_REGION }}
         run: ossutil cp chaldea_parser_cache.tar.gz oss://${{ secrets.OSS_BUCKET_NAME }}/cache/chaldea_parser_cache.tar.gz -f

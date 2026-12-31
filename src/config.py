@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     mc_pwd: str = ""
     fandom_user: str = ""
     fandom_pwd: str = ""
+    explorer_auth: str = ""
 
     environment: str = ""
 

@@ -2,6 +2,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+import requests
 from app.core.utils import get_traits_list
 from app.schemas.gameenums import (
     BUFF_TYPE_NAME,
@@ -32,11 +33,13 @@ from ...schemas.data import (
 )
 from ...schemas.gamedata import MasterData
 from ...utils import logger
-from ...utils.helper import parse_json_obj_as, sort_dict
+from ...utils.helper import parse_json_obj_as, retry_decorator, sort_dict
 from ...utils.url import DownUrl
 
 
 def get_const_data(data: MasterData):
+    svt_face_icons, enemy_face_icons = get_face_icon_masks()
+
     class_relations: dict[int, dict[int, int]] = defaultdict(dict)
     for relation in data.mstClassRelation:
         class_relations[relation.atkClass][relation.defClass] = relation.attackRate
@@ -113,6 +116,8 @@ def get_const_data(data: MasterData):
         randomEnemyQuests=RANDOM_ENEMY_QUESTS,
         freeExchangeSvtEvents=FREE_EXCHANGE_SVT_EVENTS,
         svtFaceLimits=SVT_FACE_LIMITS,
+        svtFaceIcons=svt_face_icons,
+        enemyFaceIcons=enemy_face_icons,
         destinyOrderClasses=DESTINY_ORDER_CLASSES,
         extraWarEventMapping=EXTRA_WAR_EVENT_MAPPING,
         sameQuestRemap=SAME_QUEST_REMAP,
@@ -219,3 +224,65 @@ def get_route_selects() -> dict[str, list[str]]:
     route_count = sum(len(v) for v in result.values())
     logger.info(f"Found {route_count} routes in {len(result)} script files")
     return result
+
+
+def get_face_icon_masks() -> tuple[dict[int, int], dict[int, int]]:
+    """Fetch JP Faces/Enemys listings and return (svtFaceIcons, enemyFaceIcons) bitmasks."""
+
+    @retry_decorator(3, 5)
+    def fetch_explorer_html(folder: str) -> str:
+        resp = requests.get(
+            f"https://explorer.atlasacademy.io/aa-fgo-public/JP/{folder}/",
+            headers={
+                "authorization": settings.explorer_auth,
+                "Referer": "https://explorer.atlasacademy.io/",
+            },
+            timeout=60,
+        )
+        resp.raise_for_status()
+        return resp.text
+
+    def parse_face_listing(html: str, pattern: str) -> dict[int, set[int]]:
+        limits: dict[int, set[int]] = defaultdict(set)
+        for name in re.findall(
+            r'<a\s+href="[^"]+"[^>]*>\s*([\w.-]+\.png)\s*</a>', html, re.I
+        ):
+            match = re.fullmatch(pattern, name)
+            if match:
+                digits = match.group(1)
+                limits[int(digits[:-1])].add(int(digits[-1]))
+        if not limits:
+            raise RuntimeError(
+                f"No face files parsed from Explorer listing ({pattern})"
+            )
+        return dict(limits)
+
+    if not settings.explorer_auth:
+        raise RuntimeError(
+            "settings.explorer_auth is required to fetch Atlas Explorer face listings"
+        )
+    faces = parse_face_listing(fetch_explorer_html("Faces"), r"f_(\d{7,9})\.png")
+    enemys = parse_face_listing(fetch_explorer_html("Enemys"), r"(\d{7,9})\.png")
+
+    svts = DownUrl.git_jp("mstSvt")
+    limit_adds = DownUrl.git_jp("mstSvtLimitAdd")
+    excluded = {svt["id"] for svt in svts if svt["type"] == 6} | {
+        entry["battleCharaId"] for entry in limit_adds if entry["limitCount"] >= 11
+    }
+    # Servants with complete icon sets need no override.
+    full_icon_limits = {(0, 1, 2, 3), (0, 1, 2, 3, 4), (0, 1, 2, 3, 4, 5)}
+    svt_face_icons = {
+        svt_id: sum(1 << limit for limit in limits)
+        for svt_id, limits in sorted(faces.items())
+        if svt_id not in excluded and tuple(sorted(limits)) not in full_icon_limits
+    }
+    enemy_face_icons = {
+        svt_id: sum(1 << limit for limit in limits)
+        for svt_id, limits in sorted(enemys.items())
+    }
+    if not svt_face_icons or not enemy_face_icons:
+        raise RuntimeError("No face icons left after filtering Explorer listings")
+    logger.info(
+        f"Explorer face icons: svt={len(svt_face_icons)}, enemy={len(enemy_face_icons)}"
+    )
+    return svt_face_icons, enemy_face_icons

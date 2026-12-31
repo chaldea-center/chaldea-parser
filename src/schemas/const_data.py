@@ -122,6 +122,8 @@ class ConstGameData(BaseModel):
     freeExchangeSvtEvents: list[int]
     destinyOrderClasses: dict[str, list[int]]
     svtFaceLimits: dict[int, list[int]]
+    svtFaceIcons: dict[int, int]
+    enemyFaceIcons: dict[int, int]
     extraWarEventMapping: dict[int, int]
     sameQuestRemap: dict[int, int]
     subEvents: dict[int, list[int]]

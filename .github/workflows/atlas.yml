@@ -18,6 +18,7 @@ jobs:
       fandom_user: ${{ secrets.FANDOM_USER }}
       fandom_pwd: ${{ secrets.FANDOM_PWD }}
       discord_webhook: ${{ secrets.DISCORD_WEBHOOK }}
+      explorer_auth: ${{ secrets.EXPLORER_AUTH }}
 
     steps:
       - name: Get Date
